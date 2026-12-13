@@ -96,7 +96,7 @@
 
     <div class="card">
         <h2>Riwayat Perhitungan</h2>
-        <p>10 perhitungan terakhir, tersimpan di database Supabase.</p>
+        <p>10 perhitungan terakhir dari browser ini, tersimpan di database Supabase.</p>
         <div class="table-wrap">
             <table>
                 <thead>
@@ -137,6 +137,23 @@
         console.error("Gagal membuat koneksi Supabase:", e);
     }
 
+    // ID unik per browser, supaya riwayat tiap pengunjung terpisah
+    function ambilIdPerangkat() {
+        try {
+            let id = localStorage.getItem("statistikaku_id");
+            if (!id) {
+                id = (window.crypto && crypto.randomUUID)
+                    ? crypto.randomUUID()
+                    : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+                localStorage.setItem("statistikaku_id", id);
+            }
+            return id;
+        } catch (e) {
+            return "tanpa-id";
+        }
+    }
+    const ID_PERANGKAT = ambilIdPerangkat();
+
     // Mencegah teks dari database dibaca sebagai HTML
     function aman(teks) {
         return String(teks ?? "")
@@ -155,7 +172,8 @@
             jumlah: n,
             mean: Number(mean.toFixed(2)),
             median: median,
-            modus: modus.join(", ")
+            modus: modus.join(", "),
+            session_id: ID_PERANGKAT
         });
 
         if (error) {
@@ -182,6 +200,7 @@
         const { data, error } = await db
             .from("riwayat_data")
             .select("*")
+            .eq("session_id", ID_PERANGKAT)
             .order("created_at", { ascending: false })
             .limit(10);
 
