@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StatistikaKu - Distribusi Frekuensi</title>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: #f1f5f9; color: #1e293b; }
+        header { background: #1d4ed8; color: white; padding: 25px; text-align: center; }
+        header h1 { margin-bottom: 8px; }
+        .container { max-width: 1000px; margin: 30px auto; padding: 15px; }
+        .card { background: white; padding: 22px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 3px 10px #00000010; }
+        h2 { margin-bottom: 15px; color: #1d4ed8; }
+        textarea { width: 100%; height: 100px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; resize: vertical; font-size: 16px; }
+        button { background: #2563eb; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; margin-top: 12px; font-size: 15px; }
+        button:hover { background: #1e40af; }
+        .reset { background: #64748b; margin-left: 5px; }
+        .reset:hover { background: #475569; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+        .stat { background: #eff6ff; padding: 18px; border-radius: 10px; text-align: center; }
+        .stat h3 { font-size: 14px; color: #64748b; margin-bottom: 10px; }
+        .stat p { font-size: 24px; font-weight: bold; color: #1d4ed8; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #cbd5e1; padding: 12px; text-align: center; }
+        th { background: #dbeafe; color: #1e40af; }
+        tr:nth-child(even) { background: #f8fafc; }
+        td.data-cell { max-width: 260px; overflow-wrap: anywhere; }
+        #pesan { margin-top: 12px; color: #dc2626; }
+        #statusDb { margin-top: 10px; font-size: 14px; color: #64748b; }
+        footer { text-align: center; padding: 20px; color: #64748b; }
+
+        @media (max-width: 600px) {
+            .grid { grid-template-columns: repeat(2, 1fr); }
+            .stat p { font-size: 20px; }
+            .card { padding: 15px; }
+            th, td { padding: 8px; font-size: 13px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>📊 StatistikaKu</h1>
+    <p>Aplikasi Distribusi Frekuensi Data</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Input Data</h2>
+        <p>Masukkan angka yang dipisahkan dengan koma.</p>
+        <br>
+        <textarea id="inputData" placeholder="Contoh: 70, 80, 75, 90, 80, 85, 70, 95"></textarea>
+
+        <button onclick="hitungStatistik()">Hitung Statistik</button>
+        <button class="reset" onclick="resetData()">Reset</button>
+
+        <p id="pesan"></p>
+        <p id="statusDb"></p>
+    </div>
+
+    <div class="card">
+        <h2>Hasil Statistik</h2>
+        <div class="grid">
+            <div class="stat"><h3>Jumlah Data</h3><p id="jumlah">0</p></div>
+            <div class="stat"><h3>Mean</h3><p id="mean">0</p></div>
+            <div class="stat"><h3>Median</h3><p id="median">0</p></div>
+            <div class="stat"><h3>Modus</h3><p id="modus">-</p></div>
+            <div class="stat"><h3>Nilai Minimum</h3><p id="minimum">0</p></div>
+            <div class="stat"><h3>Nilai Maksimum</h3><p id="maksimum">0</p></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Tabel Distribusi Frekuensi</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nilai</th>
+                        <th>Frekuensi (f)</th>
+                        <th>Frekuensi Kumulatif</th>
+                        <th>Frekuensi Relatif (%)</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelFrekuensi">
+                    <tr><td colspan="4">Belum ada data</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Riwayat Perhitungan</h2>
+        <p>10 perhitungan terakhir, tersimpan di database Supabase.</p>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>Data</th>
+                        <th>Jumlah</th>
+                        <th>Mean</th>
+                        <th>Median</th>
+                        <th>Modus</th>
+                    </tr>
+                </thead>
+                <tbody id="riwayat">
+                    <tr><td colspan="6">Memuat riwayat...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<footer>
+    <p>Project Kelompok - Pemrograman Web</p>
+    <p>HTML | CSS | JavaScript | Supabase | GitHub | Vercel</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+
+    // ===== Koneksi Supabase =====
+    const SUPABASE_URL = "https://rdudkkcpbdqfecbpciuh.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_ndpLxRDsg7NXE_Pw9mnY1A_BW1GWeR_";
+
+    let db = null;
+    try {
+        db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    } catch (e) {
+        console.error("Gagal membuat koneksi Supabase:", e);
+    }
+
+    // Mencegah teks dari database dibaca sebagai HTML
+    function aman(teks) {
+        return String(teks ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    // Menyimpan hasil perhitungan ke database
+    async function simpanRiwayat(input, n, mean, median, modus) {
+        if (!db) return;
+
+        const { error } = await db.from("riwayat_data").insert({
+            data_input: input,
+            jumlah: n,
+            mean: Number(mean.toFixed(2)),
+            median: median,
+            modus: modus.join(", ")
+        });
+
+        if (error) {
+            console.error(error);
+            document.getElementById("statusDb").innerText =
+                "Hasil gagal disimpan ke database: " + error.message;
+            return;
+        }
+
+        document.getElementById("statusDb").innerText =
+            "Hasil tersimpan ke database.";
+        muatRiwayat();
+    }
+
+    // Mengambil 10 riwayat terakhir dari database
+    async function muatRiwayat() {
+        const tbody = document.getElementById("riwayat");
+
+        if (!db) {
+            tbody.innerHTML = `<tr><td colspan="6">Koneksi database tidak tersedia</td></tr>`;
+            return;
+        }
+
+        const { data, error } = await db
+            .from("riwayat_data")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(10);
+
+        if (error) {
+            console.error(error);
+            tbody.innerHTML = `<tr><td colspan="6">Gagal memuat riwayat</td></tr>`;
+            return;
+        }
+
+        if (!data || data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6">Belum ada riwayat</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = data.map(function (r) {
+            const waktu = new Date(r.created_at).toLocaleString("id-ID");
+            return `
+                <tr>
+                    <td>${aman(waktu)}</td>
+                    <td class="data-cell">${aman(r.data_input)}</td>
+                    <td>${aman(r.jumlah)}</td>
+                    <td>${aman(r.mean)}</td>
+                    <td>${aman(r.median)}</td>
+                    <td>${aman(r.modus)}</td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    // ===== Fungsi utama untuk menghitung statistik =====
+    function hitungStatistik() {
+
+        let input = document.getElementById("inputData").value;
+
+        // Mengubah input menjadi array (spasi dan koma kosong di ujung diabaikan)
+        let bagian = input.split(",").map(function (s) { return s.trim(); });
+        if (bagian[bagian.length - 1] === "") bagian.pop();
+        let data = bagian.map(Number);
+
+        // Validasi input
+        if (input.trim() === "" || data.length === 0 ||
+            bagian.some(function (s) { return s === ""; }) || data.some(isNaN)) {
+            document.getElementById("pesan").innerText =
+                "Masukkan data angka yang valid!";
+            return;
+        }
+
+        document.getElementById("pesan").innerText = "";
+        document.getElementById("statusDb").innerText = "";
+
+        // Mengurutkan data dari kecil ke besar
+        data.sort(function (a, b) { return a - b; });
+
+        let n = data.length;
+
+        // Menghitung jumlah seluruh data
+        let total = 0;
+        for (let i = 0; i < n; i++) {
+            total += data[i];
+        }
+
+        // Menghitung mean
+        let mean = total / n;
+
+        // Menghitung median
+        let median;
+        if (n % 2 === 0) {
+            median = (data[n / 2 - 1] + data[n / 2]) / 2;
+        } else {
+            median = data[Math.floor(n / 2)];
+        }
+
+        // Menghitung frekuensi setiap nilai
+        let frekuensi = [];
+
+        for (let i = 0; i < n; i++) {
+            let ditemukan = false;
+
+            for (let j = 0; j < frekuensi.length; j++) {
+                if (frekuensi[j].nilai === data[i]) {
+                    frekuensi[j].jumlah++;
+                    ditemukan = true;
+                    break;
+                }
+            }
+
+            if (!ditemukan) {
+                frekuensi.push({ nilai: data[i], jumlah: 1 });
+            }
+        }
+
+        // Menghitung modus
+        let maxFrekuensi = 0;
+
+        for (let i = 0; i < frekuensi.length; i++) {
+            if (frekuensi[i].jumlah > maxFrekuensi) {
+                maxFrekuensi = frekuensi[i].jumlah;
+            }
+        }
+
+        let modus = [];
+
+        if (maxFrekuensi > 1) {
+            for (let i = 0; i < frekuensi.length; i++) {
+                if (frekuensi[i].jumlah === maxFrekuensi) {
+                    modus.push(frekuensi[i].nilai);
+                }
+            }
+        } else {
+            modus.push("Tidak ada");
+        }
+
+        // Menampilkan hasil statistik
+        document.getElementById("jumlah").innerText = n;
+        document.getElementById("mean").innerText = mean.toFixed(2);
+        document.getElementById("median").innerText = median;
+        document.getElementById("modus").innerText = modus.join(", ");
+        document.getElementById("minimum").innerText = data[0];
+        document.getElementById("maksimum").innerText = data[n - 1];
+
+        // Membuat tabel distribusi frekuensi
+        let tabel = document.getElementById("tabelFrekuensi");
+        tabel.innerHTML = "";
+
+        let kumulatif = 0;
+
+        for (let i = 0; i < frekuensi.length; i++) {
+            kumulatif += frekuensi[i].jumlah;
+            let relatif = (frekuensi[i].jumlah / n) * 100;
+
+            tabel.innerHTML += `
+                <tr>
+                    <td>${frekuensi[i].nilai}</td>
+                    <td>${frekuensi[i].jumlah}</td>
+                    <td>${kumulatif}</td>
+                    <td>${relatif.toFixed(2)}%</td>
+                </tr>
+            `;
+        }
+
+        // Simpan ke Supabase
+        simpanRiwayat(input.trim(), n, mean, median, modus);
+    }
+
+    // Fungsi untuk mereset tampilan (riwayat di database tidak dihapus)
+    function resetData() {
+        document.getElementById("inputData").value = "";
+        document.getElementById("pesan").innerText = "";
+        document.getElementById("statusDb").innerText = "";
+
+        document.getElementById("jumlah").innerText = "0";
+        document.getElementById("mean").innerText = "0";
+        document.getElementById("median").innerText = "0";
+        document.getElementById("modus").innerText = "-";
+        document.getElementById("minimum").innerText = "0";
+        document.getElementById("maksimum").innerText = "0";
+
+        document.getElementById("tabelFrekuensi").innerHTML = `
+            <tr><td colspan="4">Belum ada data</td></tr>
+        `;
+    }
+
+    // Muat riwayat saat halaman dibuka
+    muatRiwayat();
+
+</script>
+
+</body>
+</html>
